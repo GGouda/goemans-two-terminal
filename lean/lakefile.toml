@@ -1,0 +1,6 @@
+name = "GoemansTwoTerminal"
+version = "0.1.0"
+defaultTargets = ["GoemansTwoTerminal"]
+
+[[lean_lib]]
+name = "GoemansTwoTerminal"

@@ -1,0 +1,3 @@
+import GoemansTwoTerminal.Main
+
+#print axioms GoemansTwoTerminal.two_terminal_goemans_conjecture

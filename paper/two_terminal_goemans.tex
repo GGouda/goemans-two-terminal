@@ -1,0 +1,91 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{The Two-Terminal Case of Goemans' Cost-Preserving Unsplittable Flow Conjecture}
+\author{Ahmed Gouda\thanks{With research, proof discovery, and Lean~4 formalization contributions by Gemini.}}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Dinitz, Garg, and Goemans (1999) proved that any single-source fractional flow $x$ in a directed network with terminal demands $d_t$ ($D = \max_t d_t$) can be rounded to an unsplittable flow $y$ satisfying $y_a \le x_a + D$ on every arc $a$. Goemans conjectured that for nonnegative arc costs $c \ge 0$, this rounding can simultaneously satisfy $c^T y \le c^T x$. In July 2026, Rybin disproved this conjecture for $k = 3$ terminals on a $7$-vertex, $9$-arc acyclic digraph. We prove that for $k = 2$ terminals, Goemans' cost-preserving conjecture \textbf{holds} on all finite directed graphs (acyclic or general) when $c \ge 0$, and also holds for arbitrary real costs $c \in \mathbb{R}^A$ on DAGs, while failing for arbitrary real costs on general digraphs. This establishes $k = 3$ as the exact minimum number of terminals where the conjecture fails. Our proof is elementary and has been formally verified in Lean~4 without external libraries or axioms beyond standard Lean foundations.
+\end{abstract}
+
+\section{Introduction}
+Let $G = (V, A)$ be a finite directed multigraph with source $s \in V$, terminals $t_1, t_2 \in V$, demands $d_1, d_2 > 0$, arc costs $c \in \mathbb{R}_{\ge 0}^A$, and a fractional flow $x \in \mathbb{R}_{\ge 0}^A$ satisfying flow conservation with net supply $d_1 + d_2$ at $s$ and net demands $d_1, d_2$ at $t_1, t_2$ (summed if any of $s, t_1, t_2$ coincide). An \emph{unsplittable flow} $y$ routes $d_1$ along a single simple $s$--$t_1$ path $P_1$ and $d_2$ along a single simple $s$--$t_2$ path $P_2$, i.e., $y = d_1 \chi(P_1) + d_2 \chi(P_2)$.
+
+The classical Dinitz--Garg--Goemans (DGG) theorem guarantees $y_a \le x_a + \max(d_1, d_2)$ for all $a \in A$. Goemans' cost-preserving conjecture asks whether $c^T y \le c^T x$ can be achieved simultaneously. While Almoghrabi, Skutella, and Warode (IPCO 2025) proved the conjecture for series-parallel digraphs, Rybin (July 2026) disproved the general conjecture with a $3$-terminal, $7$-vertex, $9$-arc DAG, leaving the $k = 2$ case open.
+
+\begin{theorem}[Main Theorem]\label{thm:main}
+For every finite directed multigraph $G = (V, A)$, source $s \in V$, terminals $t_1, t_2 \in V$, demands $d_1, d_2 > 0$, nonnegative costs $c \in \mathbb{R}_{\ge 0}^A$, and fractional flow $x \in \mathbb{R}_{\ge 0}^A$ with demands $(d_1, d_2)$, there exist simple directed paths $P_1$ ($s \to t_1$) and $P_2$ ($s \to t_2$) such that $y := d_1 \chi(P_1) + d_2 \chi(P_2)$ satisfies:
+\begin{enumerate}
+    \item $y_a \le x_a + \max(d_1, d_2)$ for all $a \in A$, and
+    \item $\sum_{a \in A} c_a y_a \le \sum_{a \in A} c_a x_a$.
+\end{enumerate}
+\end{theorem}
+
+\section{Proof of Theorem~\ref{thm:main}}
+
+\subsection{Normalization and Degenerate Cases}
+By symmetry between $(t_1, d_1)$ and $(t_2, d_2)$, assume without loss of generality that $d_1 \ge d_2 > 0$. Set $D := d_1 / d_2 \ge 1$ and $f_0 := x / d_2 \in \mathbb{R}_{\ge 0}^A$. Let
+\[
+H := \{a \in A : f_{0,a} \ge 1\}, \qquad L := A \setminus H = \{a \in A : f_{0,a} < 1\}.
+\]
+For simple paths $P_1$ ($s \to t_1$) and $P_2$ ($s \to t_2$), the congestion bound $y_a \le x_a + d_1$ holds for all $a \in A$ if and only if $P_1 \cap P_2 \subseteq H$, and the cost bound is equivalent to $D c(P_1) + c(P_2) \le c^T f_0$.
+
+If $s = t_1$, take $P_1 = \emptyset$ (cost $0$) and extract a minimum-cost simple $s$--$t_2$ path $P_2$ in $\operatorname{supp}(f_0)$ (or $P_2 = \emptyset$ if $s = t_2$). Since $c \ge 0$, $c(P_2) \le c^T f_0$. The case $s = t_2$ is symmetric. Henceforth assume $s \ne t_1$ and $s \ne t_2$ (note $t_1 = t_2$ is allowed).
+
+\subsection{Optimal Forest-Supported Basic Feasible Flow}
+Define capacities $u_a := 1$ for $a \in L$ and $u_a := +\infty$ for $a \in H$, and consider the single-commodity flow polytope
+\[
+\mathcal{F}_D(L) := \left\{ f \in \mathbb{R}_{\ge 0}^A : \sum_{a \in \delta^+(v)} f_a - \sum_{a \in \delta^-(v)} f_a = b_v \ \forall v \in V,\ f_a \le 1 \ \forall a \in L \right\},
+\]
+where $b_s = D + 1$, $b_{t_1} = -D$, $b_{t_2} = -1$ (summed if $t_1 = t_2$), and $b_v = 0$ otherwise. Clearly $f_0 \in \mathcal{F}_D(L)$.
+
+For any $f \in \mathcal{F}_D(L)$, let $F(f) := \{a \in A : 0 < f_a < u_a\}$. If $F(f)$ contains an undirected cycle $C$ (including self-loops as $1$-cycles and parallel/antiparallel arcs as $2$-cycles), orient $C$ so $c^T \chi(C) \le 0$ (if no blocking arc exists on $C$, all arcs of $C$ are forward in $H$, so $c \ge 0$ forces $c^T \chi(C) = 0$ and reversing $C$ preserves $c^T \chi(C) = 0$). Pushing the minimum blocking step size $\lambda^* > 0$ along $C$ yields $f' \in \mathcal{F}_D(L)$ with $c^T f' \le c^T f$ and $|F(f')| < |F(f)|$.
+
+Since every forest $T \subseteq A$ with fixed boundary values on $A \setminus T$ admits at most one flow in $\mathcal{F}_D(L)$, the set of forest-supported basic feasible flows is finite and nonempty. Taking $f^* \in \mathcal{F}_D(L)$ minimizing $c^T f$ over this finite set gives a global minimum of $c^T f$ over all of $\mathcal{F}_D(L)$ with $F(f^*)$ acyclic and $c^T f^* \le c^T f_0$.
+
+\subsection{Bellman--Ford Residual Potentials}
+In the residual graph $G_{f^*}$ (forward arc $(u,v)$ of cost $c_a$ if $f^*_a < u_a$; backward arc $(v,u)$ of cost $-c_a$ if $f^*_a > 0$), global optimality of $f^*$ implies no directed cycle has negative weight. Running $|V|$ rounds of Bellman--Ford from zero initial potentials yields $\pi : V \to \mathbb{R}$ such that $c^\pi_{uv} := c_{uv} + \pi(u) - \pi(v)$ satisfies:
+\[
+c^\pi_a = 0 \quad \forall a \in F(f^*), \qquad c^\pi_a \le 0 \quad \forall a \in \operatorname{supp}(f^*).
+\]
+Moreover, $(c^\pi)^T f = c^T f + \sum_{v \in V} \pi(v) b_v$ shifts all flows in $\mathcal{F}_D(L)$ by the same constant.
+
+\subsection{Forest Rounding and Nat-Flow Path Extraction}
+Write $D = k + \theta$ with $k = \lfloor D \rfloor \in \mathbb{Z}_{\ge 1}$ and $\theta \in [0, 1)$. If $\theta = 0$, set $y^{(k)} := f^*$. If $\theta \in (0, 1)$, subtracting $f^*|_{A \setminus F(f^*)}$ leaves a flow on the forest $F(f^*)$ whose net supply at every vertex $v \notin \{s, t_1\}$ is an integer, while $s$ and $t_1$ have net supply/demand $\equiv \theta \pmod 1$. Since the sum of net supplies over any connected component of $F(f^*)$ is $0 \in \mathbb{Z}$, $s$ and $t_1$ lie in the same tree of $F(f^*)$, joined by a unique undirected simple path $\Pi \subseteq F(f^*)$ oriented $s \to t_1$.
+
+Define $y^{(k)} := f^* - \theta \chi(\Pi)$. By forest integrality, $y^{(k)} \in \mathbb{Z}_{\ge 0}^A$ is an integral $(k, 1)$-flow satisfying $y^{(k)}_a \in \{0, 1\}$ for all $a \in L$, $\operatorname{supp}(y^{(k)}) \subseteq \operatorname{supp}(f^*)$, and $(c^\pi)^T y^{(k)} = (c^\pi)^T f^*$ (since $c^\pi = 0$ on $F(f^*)$).
+
+By induction on $k + 1$, decompose the nonnegative integer $(k, 1)$-flow $y^{(k)}$ into $k$ simple $s$--$t_1$ paths $Q_1, \dots, Q_k$, one simple $s$--$t_2$ path $P_2$, and a residual nonnegative circulation $m_{\mathrm{rem}} \in \mathbb{Z}_{\ge 0}^A$:
+\[
+y^{(k)} = \sum_{i=1}^k \chi(Q_i) + \chi(P_2) + m_{\mathrm{rem}}.
+\]
+Since $m_{\mathrm{rem}}$ is a circulation and $c \ge 0$, $(c^\pi)^T m_{\mathrm{rem}} = c^T m_{\mathrm{rem}} \ge 0$. Because $y^{(k)}_a \le 1$ on $L$, we have $Q_i \cap P_2 \subseteq H$ for every $i$. Because $\operatorname{supp}(y^{(k)}) \subseteq \operatorname{supp}(f^*)$, we have $c^\pi(Q_i) \le 0$ for every $i$. Choosing $P_1 := Q_{i^*}$ minimizing $c^\pi(Q_i)$, we obtain
+\[
+D c^\pi(P_1) + c^\pi(P_2) = (k + \theta) c^\pi(P_1) + c^\pi(P_2) \le k c^\pi(P_1) + c^\pi(P_2) \le \sum_{i=1}^k c^\pi(Q_i) + c^\pi(P_2) \le (c^\pi)^T y^{(k)} = (c^\pi)^T f^*.
+\]
+Shifting back from $c^\pi$ to $c$ gives $D c(P_1) + c(P_2) \le c^T f^* \le c^T f_0$, completing the proof. \qed
+
+\section{Arbitrary Real Costs}
+\begin{corollary}
+On any directed acyclic graph (DAG), Theorem~\ref{thm:main} holds for all arbitrary real costs $c \in \mathbb{R}^A$ via topological vertex potentials $\phi(v_i) = -M \cdot i$ ($M = \max_a |c_a| + 1$).
+\end{corollary}
+
+\begin{remark}
+On general digraphs with arbitrary real costs $c \in \mathbb{R}^A$, the conjecture fails even when $x$ is a convex combination of simple paths: an exact rational counterexample exists on a $6$-vertex, $13$-arc digraph with $D = 101/100$, fractional cost $-1889639/302950$, and minimum valid unsplittable cost $-301/50$ (gap $6588/30295 > 0$).
+\end{remark}
+
+\section{Formal Verification in Lean 4}
+The full proof of Theorem~\ref{thm:main} has been formalized in standalone Lean~4 (`v4.36.0`) with zero `sorry`, zero `native_decide`, and zero external dependencies (`#print axioms` depends solely on `[propext, Classical.choice, Quot.sound]`).
+
+\end{document}
